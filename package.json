@@ -1,9 +1,13 @@
 {
-  "name": "bilibili-loon-cleaner",
+  "name": "bilibili-cleaner-loon",
+  "version": "2.0.0-alpha.1",
   "private": true,
+  "description": "BiliSolo v2: self-contained ad cleaner, page purifier, and version-adaptive 9-category airborne plugin for Loon",
   "scripts": {
-    "build": "node build_bilibili_cleaner.js",
-    "check:build": "node build_bilibili_cleaner.js --check",
-    "test": "node build_bilibili_cleaner.js --check && node --check bilibili_cleaner.js && node --check testcases/test_context.js && node --check testcases/run_bilibili_cleaner_tests.js && node testcases/run_bilibili_cleaner_tests.js"
+    "build": "node scripts/build.js",
+    "test": "node scripts/build.js && node --test test/*.test.js"
+  },
+  "engines": {
+    "node": ">=20"
   }
 }

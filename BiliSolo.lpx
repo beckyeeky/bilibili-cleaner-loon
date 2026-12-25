@@ -1,0 +1,80 @@
+#!name = BiliSolo 哔哩哔哩净化与空降
+#!desc = 独立一体化替换插件：去广告、播放器纯净（保留普通弹幕与 ≥9.17.0 原版 Chronos）、可定制页面清洁、九类别版本自适应空降（bsb.prts.cc）。严格隔离 PiliNara 等第三方客户端，无全局域名封锁，不修改会员或播放权限。
+#!author = beckyeeky
+#!homepage = https://github.com/beckyeeky/bilibili-cleaner-loon/tree/bilisolo-v2
+#!system = iOS,iPadOS
+#!loon_version = 3.5.1(998)
+#!date = 2026-12-25
+#!tag = 视频,净化,空降
+#!type = normal
+
+[Argument]
+splash = switch,true,tag=开屏去广告
+feedAd = switch,true,tag=首页与竖屏广告
+popularAd = switch,true,tag=热门广告
+dynamicAd = switch,true,tag=动态广告
+searchAd = switch,true,tag=搜索广告
+relatedAd = switch,true,tag=详情与相关推荐广告
+liveAd = switch,true,tag=直播广告与活动横幅
+pgcAd = switch,true,tag=番剧与影视推广
+playerPurify = switch,true,tag=播放器纯净（暂停/完播/青少年/互动指令弹幕）
+
+feedPureVideo = switch,false,tag=首页纯净视频模式（仅保留普通视频）
+cleanTopTabs = switch,false,tag=首页顶部 Tab 精简
+cleanBottomBar = switch,false,tag=底栏精简（仅首页/动态/我的）
+cleanMinePage = switch,false,tag=个人中心精简
+showCreatorHub = switch,true,tag=个人中心保留创作中心
+cleanSkin = switch,false,tag=移除启动装扮推广
+hideSearchTrending = switch,false,tag=隐藏搜索热搜与默认词
+liveNoShopping = switch,false,tag=直播间去带货小黄车
+dynamicUpList = select,"show","liveOnly","hide",tag=动态顶部最常访问UP主栏
+commentAd = switch,false,tag=评论区广告卡片过滤
+purifyTopComment = switch,false,tag=置顶评论商业推广过滤
+
+airborne = switch,true,tag=启用九类别空降助手
+module = select,"auto","universal","hd","inter",tag=空降播放器模块（仅<9.17.0/HD/国际版）
+chapters = switch,true,tag=空降进度条章节标记
+airborneDanmaku = switch,true,tag=空降可点击/自动弹幕注入
+sponsor = switch,true,tag=空降-赞助广告
+intro = switch,true,tag=空降-片头
+outro = switch,true,tag=空降-片尾
+selfpromo = switch,true,tag=空降-自我推广
+preview = switch,false,tag=空降-预告回顾
+interaction = switch,false,tag=空降-三连提醒
+filler = switch,false,tag=空降-离题闲聊
+padding = switch,false,tag=空降-黑屏填充
+music_offtopic = switch,false,tag=空降-非音乐部分
+minDuration = input,3,type=number,tag=空降最短片段秒数
+offset = input,2,type=number,tag=自动跳起跳偏移秒数
+cacheTTL = input,3600,type=number,tag=空降缓存有效秒数
+cacheCapacity = input,64,type=number,tag=空降缓存条目上限
+apiHost = input,"bsb.prts.cc",tag=空降服务器域名
+diagnostics = switch,false,tag=安全诊断日志
+
+[Rule]
+DOMAIN,raw.githubusercontent.com,PROXY
+DOMAIN,bsb.prts.cc,PROXY
+
+[Script]
+response if ${url} ~= /^https:\/\/app\.bilibili\.com\/x\/v2\/splash\/(?:show|list|event\/list2)(?:\?[^#]*)?$/ && ${request.method} == "GET" then script("https://raw.githubusercontent.com/beckyeeky/bilibili-cleaner-loon/bilisolo-v2/dist/BiliSolo.js", {${splash}, ${diagnostics}}) with enable=${splash}, tag="BiliSolo_Splash", timeout=5, requires_body=true, binary_body_mode=false
+response if ${url} ~= /^https:\/\/app\.bilibili\.com\/x\/v2\/feed\/index(?:\/story)?(?:\?[^#]*)?$/ && ${request.method} == "GET" then script("https://raw.githubusercontent.com/beckyeeky/bilibili-cleaner-loon/bilisolo-v2/dist/BiliSolo.js", {${feedAd}, ${feedPureVideo}, ${diagnostics}}) with enable=true, tag="BiliSolo_Feed", timeout=5, requires_body=true, binary_body_mode=false
+response if ${url} ~= /^https:\/\/app\.bilibili\.com\/x\/resource\/show\/tab\/v2(?:\?[^#]*)?$/ && ${request.method} == "GET" then script("https://raw.githubusercontent.com/beckyeeky/bilibili-cleaner-loon/bilisolo-v2/dist/BiliSolo.js", {${cleanTopTabs}, ${cleanBottomBar}, ${diagnostics}}) with enable=true, tag="BiliSolo_Tabs", timeout=5, requires_body=true, binary_body_mode=false
+response if ${url} ~= /^https:\/\/app\.bilibili\.com\/x\/v2\/account\/mine(?:\/ipad)?(?:\?[^#]*)?$/ && ${request.method} == "GET" then script("https://raw.githubusercontent.com/beckyeeky/bilibili-cleaner-loon/bilisolo-v2/dist/BiliSolo.js", {${cleanMinePage}, ${showCreatorHub}, ${diagnostics}}) with enable=${cleanMinePage}, tag="BiliSolo_Mine", timeout=5, requires_body=true, binary_body_mode=false
+response if ${url} ~= /^https:\/\/app\.bilibili\.com\/x\/resource\/show\/skin(?:\?[^#]*)?$/ && ${request.method} == "GET" then script("https://raw.githubusercontent.com/beckyeeky/bilibili-cleaner-loon/bilisolo-v2/dist/BiliSolo.js", {${cleanSkin}, ${diagnostics}}) with enable=${cleanSkin}, tag="BiliSolo_Skin", timeout=5, requires_body=true, binary_body_mode=false
+response if ${url} ~= /^https:\/\/app\.bilibili\.com\/x\/v2\/search\/square(?:\?[^#]*)?$/ && ${request.method} == "GET" then script("https://raw.githubusercontent.com/beckyeeky/bilibili-cleaner-loon/bilisolo-v2/dist/BiliSolo.js", {${searchAd}, ${hideSearchTrending}, ${diagnostics}}) with enable=true, tag="BiliSolo_SearchSquare", timeout=5, requires_body=true, binary_body_mode=false
+response if ${url} ~= /^https:\/\/api\.live\.bilibili\.com\/xlive\/(?:app-interface\/v2\/index\/feed|app-room\/v1\/index\/getInfoBy(?:Room|User)|e-commerce-interface\/v1\/ecommerce-user\/get_shopping_info)(?:\?[^#]*)?$/ && ${request.method} == "GET" then script("https://raw.githubusercontent.com/beckyeeky/bilibili-cleaner-loon/bilisolo-v2/dist/BiliSolo.js", {${liveAd}, ${liveNoShopping}, ${diagnostics}}) with enable=true, tag="BiliSolo_Live", timeout=5, requires_body=true, binary_body_mode=false
+response if ${url} ~= /^https:\/\/api\.bilibili\.com\/(?:pgc\/page\/channel|ogv\/page\/v2\/(?:bangumi|cinema))(?:\?[^#]*)?$/ && ${request.method} == "GET" then script("https://raw.githubusercontent.com/beckyeeky/bilibili-cleaner-loon/bilisolo-v2/dist/BiliSolo.js", {${pgcAd}, ${diagnostics}}) with enable=${pgcAd}, tag="BiliSolo_PGC", timeout=5, requires_body=true, binary_body_mode=false
+
+response if ${url} ~= /^https:\/\/(?:grpc\.biliapi\.net|app\.bilibili\.com)\/bilibili\.app\.show\.v1\.Popular\/Index$/ && ${request.method} == "POST" then script("https://raw.githubusercontent.com/beckyeeky/bilibili-cleaner-loon/bilisolo-v2/dist/BiliSolo.js", {${popularAd}, ${diagnostics}}) with enable=${popularAd}, tag="BiliSolo_Popular", timeout=5, requires_body=true, binary_body_mode=true
+response if ${url} ~= /^https:\/\/(?:grpc\.biliapi\.net|app\.bilibili\.com)\/bilibili\.app\.dynamic\.v2\.Dynamic\/DynAll$/ && ${request.method} == "POST" then script("https://raw.githubusercontent.com/beckyeeky/bilibili-cleaner-loon/bilisolo-v2/dist/BiliSolo.js", {${dynamicAd}, ${dynamicUpList}, ${diagnostics}}) with enable=true, tag="BiliSolo_Dynamic", timeout=5, requires_body=true, binary_body_mode=true
+response if ${url} ~= /^https:\/\/(?:grpc\.biliapi\.net|app\.bilibili\.com)\/bilibili\.polymer\.app\.search\.v1\.Search\/SearchAll$/ && ${request.method} == "POST" then script("https://raw.githubusercontent.com/beckyeeky/bilibili-cleaner-loon/bilisolo-v2/dist/BiliSolo.js", {${searchAd}, ${diagnostics}}) with enable=${searchAd}, tag="BiliSolo_SearchAll", timeout=5, requires_body=true, binary_body_mode=true
+response if ${url} ~= /^https:\/\/(?:grpc\.biliapi\.net|app\.bilibili\.com)\/bilibili\.app\.interface\.v1\.Search\/DefaultWords$/ && ${request.method} == "POST" then script("https://raw.githubusercontent.com/beckyeeky/bilibili-cleaner-loon/bilisolo-v2/dist/BiliSolo.js", {${hideSearchTrending}, ${diagnostics}}) with enable=${hideSearchTrending}, tag="BiliSolo_SearchWords", timeout=5, requires_body=true, binary_body_mode=true
+response if ${url} ~= /^https:\/\/(?:grpc\.biliapi\.net|app\.bilibili\.com)\/bilibili\.app\.(?:viewunite\.v1\.View\/(?:View|RelatesFeed|AIRelateAsync)|view\.v1\.View\/(?:View|RelatesFeed))$/ && ${request.method} == "POST" then script("https://raw.githubusercontent.com/beckyeeky/bilibili-cleaner-loon/bilisolo-v2/dist/BiliSolo.js", {${relatedAd}, ${diagnostics}}) with enable=${relatedAd}, tag="BiliSolo_Related", timeout=5, requires_body=true, binary_body_mode=true
+response if ${url} ~= /^https:\/\/(?:grpc\.biliapi\.net|app\.bilibili\.com)\/bilibili\.(?:community\.service\.dm\.v1\.DM\/DmView|app\.interface\.v1\.Teenagers\/ModeStatus|app\.viewunite\.v1\.View\/(?:PlayPause|ViewEndPage)|app\.view\.v1\.View\/TFInfo)$/ && ${request.method} == "POST" then script("https://raw.githubusercontent.com/beckyeeky/bilibili-cleaner-loon/bilisolo-v2/dist/BiliSolo.js", {${playerPurify}, ${diagnostics}}) with enable=${playerPurify}, tag="BiliSolo_PlayerPurify", timeout=5, requires_body=true, binary_body_mode=true
+response if ${url} ~= /^https:\/\/(?:grpc\.biliapi\.net|app\.bilibili\.com)\/bilibili\.main\.community\.reply\.v1\.Reply\/MainList$/ && ${request.method} == "POST" then script("https://raw.githubusercontent.com/beckyeeky/bilibili-cleaner-loon/bilisolo-v2/dist/BiliSolo.js", {${commentAd}, ${purifyTopComment}, ${diagnostics}}) with enable=true, tag="BiliSolo_Reply", timeout=5, requires_body=true, binary_body_mode=true
+
+response if ${url} ~= /^https:\/\/(?:grpc\.biliapi\.net|app\.bilibili\.com)\/bilibili\.app\.(?:view|viewunite)\.v1\.View\/ViewProgress$/ && ${request.method} == "POST" then script("https://raw.githubusercontent.com/beckyeeky/bilibili-cleaner-loon/bilisolo-v2/dist/BiliSolo.js", {${airborne}, ${module}, ${chapters}, ${sponsor}, ${intro}, ${outro}, ${selfpromo}, ${preview}, ${interaction}, ${filler}, ${padding}, ${music_offtopic}, ${minDuration}, ${offset}, ${cacheTTL}, ${cacheCapacity}, ${apiHost}, ${diagnostics}}) with enable=${airborne}, tag="BiliSolo_ViewProgress", timeout=10, requires_body=true, binary_body_mode=true
+response if ${url} ~= /^https:\/\/(?:grpc\.biliapi\.net|app\.bilibili\.com)\/bilibili\.community\.service\.dm\.v1\.DM\/DmSegMobile$/ && ${request.method} == "POST" then script("https://raw.githubusercontent.com/beckyeeky/bilibili-cleaner-loon/bilisolo-v2/dist/BiliSolo.js", {${airborne}, ${airborneDanmaku}, ${sponsor}, ${intro}, ${outro}, ${selfpromo}, ${preview}, ${interaction}, ${filler}, ${padding}, ${music_offtopic}, ${minDuration}, ${offset}, ${cacheTTL}, ${cacheCapacity}, ${apiHost}, ${diagnostics}}) with enable=${airborne}, tag="BiliSolo_DmSegMobile", timeout=10, requires_body=true, binary_body_mode=true
+
+[MitM]
+hostname = app.bilibili.com, grpc.biliapi.net, api.bilibili.com, api.live.bilibili.com
