@@ -116,10 +116,7 @@ async function run(env) {
     const status = Number(res.status !== undefined ? res.status : res.statusCode);
     if (status !== 200) return done({});
 
-    const enc = header(res.headers, 'content-encoding');
-    if (enc && enc !== 'identity') return done({});
-
-    // JSON page routes
+    // JSON page routes (Loon auto-decompresses string bodies even when content-encoding: gzip remains)
     const jsonMethod = JSON_PATHS[host + path];
     if (jsonMethod) {
       if (req.method !== jsonMethod) return done({});
@@ -131,7 +128,9 @@ async function run(env) {
       return done({ body: nextBody });
     }
 
-    // gRPC routes require valid grpc-status
+    // Binary gRPC routes must not be HTTP content-encoded and require valid grpc-status
+    const enc = header(res.headers, 'content-encoding');
+    if (enc && enc !== 'identity') return done({});
     if (!GRPC_HOSTS.has(host) || req.method !== 'POST') return done({});
     if (!grpcStatusOK(res.headers) || !grpcStatusOK(res.h2_trailers)) return done({});
 

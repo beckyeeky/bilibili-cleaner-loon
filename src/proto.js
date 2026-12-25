@@ -13,6 +13,7 @@ const DEFAULT_WORDS_NEUTRAL_PAYLOAD = Uint8Array.from([
 ]);
 
 function cleanProto(path, payload, cfg) {
+  const on = k => cfg && (cfg[k] === true || cfg[k] === 'true');
   function rewrite(buf, plan) {
     const rows = fields(buf);
     if (plan.type !== undefined) {
@@ -97,11 +98,11 @@ function cleanProto(path, payload, cfg) {
 
   switch (path) {
     case '/bilibili.app.show.v1.Popular/Index':
-      return cfg.popularAd === true ? rewrite(payload, { 1: popularAd }) : null;
+      return on('popularAd') ? rewrite(payload, { 1: popularAd }) : null;
 
     case '/bilibili.app.dynamic.v2.Dynamic/DynAll': {
       const plan = {};
-      if (cfg.dynamicAd === true) {
+      if (on('dynamicAd')) {
         plan[1] = { 1: rows => last(rows, 1, 0) === 15n };
       }
       if (cfg.dynamicUpList === 'hide') {
@@ -134,50 +135,50 @@ function cleanProto(path, payload, cfg) {
     }
 
     case '/bilibili.polymer.app.search.v1.Search/SearchAll':
-      return cfg.searchAd === true ? rewrite(payload, { 4: searchAd }) : null;
+      return on('searchAd') ? rewrite(payload, { 4: searchAd }) : null;
 
     case '/bilibili.app.viewunite.v1.View/View':
-      return cfg.relatedAd === true
+      return on('relatedAd')
         ? rewrite(payload, { 7: true, 5: { 1: { type: 1n, 2: { 2: relatedModule } } } })
         : null;
 
     case '/bilibili.app.viewunite.v1.View/RelatesFeed':
-      return cfg.relatedAd === true ? rewrite(payload, relates) : null;
+      return on('relatedAd') ? rewrite(payload, relates) : null;
 
     case '/bilibili.app.viewunite.v1.View/AIRelateAsync':
-      return cfg.relatedAd === true ? rewrite(payload, { 1: true, 2: { 1: relatedModule } }) : null;
+      return on('relatedAd') ? rewrite(payload, { 1: true, 2: { 1: relatedModule } }) : null;
 
     case '/bilibili.app.view.v1.View/View':
-      return cfg.relatedAd === true ? rewrite(payload, { 10: legacyAd, 30: true, 31: true, 41: true }) : null;
+      return on('relatedAd') ? rewrite(payload, { 10: legacyAd, 30: true, 31: true, 41: true }) : null;
 
     case '/bilibili.app.view.v1.View/RelatesFeed':
-      return cfg.relatedAd === true ? rewrite(payload, { 1: legacyAd }) : null;
+      return on('relatedAd') ? rewrite(payload, { 1: legacyAd }) : null;
 
     case '/bilibili.community.service.dm.v1.DM/DmView':
       // Drop activity_meta (18), qoe (25), and command.command_dms (22 -> 1); keep all normal danmaku settings.
-      return cfg.playerPurify === true ? rewrite(payload, { 18: true, 25: true, 22: { 1: true } }) : null;
+      return on('playerPurify') ? rewrite(payload, { 18: true, 25: true, 22: { 1: true } }) : null;
 
     case '/bilibili.app.interface.v1.Teenagers/ModeStatus':
-      return cfg.playerPurify === true ? TEENAGERS_DISABLED_PAYLOAD : null;
+      return on('playerPurify') ? TEENAGERS_DISABLED_PAYLOAD : null;
 
     case '/bilibili.app.viewunite.v1.View/PlayPause':
     case '/bilibili.app.viewunite.v1.View/ViewEndPage':
     case '/bilibili.app.view.v1.View/TFInfo':
-      return cfg.playerPurify === true ? new Uint8Array(0) : null;
+      return on('playerPurify') ? new Uint8Array(0) : null;
 
     case '/bilibili.app.interface.v1.Search/DefaultWords':
-      return cfg.hideSearchTrending === true ? DEFAULT_WORDS_NEUTRAL_PAYLOAD : null;
+      return on('hideSearchTrending') ? DEFAULT_WORDS_NEUTRAL_PAYLOAD : null;
 
     case '/bilibili.main.community.reply.v1.Reply/MainList': {
       const plan = {};
-      if (cfg.commentAd === true) {
+      if (on('commentAd')) {
         plan[11] = true;
         plan[28] = rows => {
           const t = last(rows, 1, 0);
           return t === 3n || t === 5n;
         };
       }
-      if (cfg.purifyTopComment === true) {
+      if (on('purifyTopComment')) {
         plan[14] = isCommercialTopReply;
       }
       return Object.keys(plan).length ? rewrite(payload, plan) : null;

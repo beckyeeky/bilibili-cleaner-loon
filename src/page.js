@@ -6,7 +6,7 @@ function cleanPage(path, doc, cfg) {
     return false;
   }
   const d = doc.data;
-  const on = k => own(cfg, k) && cfg[k] === true;
+  const on = k => own(cfg, k) && (cfg[k] === true || cfg[k] === 'true');
   const isAd = v => isObj(v) && (v.is_ad === true || v.is_ad === 1 || isObj(v.ad_info));
   let changed = false;
 
@@ -167,6 +167,7 @@ function cleanPage(path, doc, cfg) {
           const uri = typeof t.uri === 'string' ? t.uri : '';
           return isAd(t) || uri !== 'bilibili://link/im_home';
         });
+        clearArr(d.top_left, 'bubbles');
       }
       if (cleanBot) {
         const allowedBottom = new Set([
@@ -185,8 +186,10 @@ function cleanPage(path, doc, cfg) {
     case '/x/v2/account/mine':
     case '/x/v2/account/mine/ipad': {
       if (!on('cleanMinePage')) return false;
-      const showCreator = !own(cfg, 'showCreatorHub') || cfg.showCreatorHub === true;
-      const promoUriRe = /mall|vip|game|pay|activity|blackboard\/era/i;
+      const showCreator =
+        !own(cfg, 'showCreatorHub') || (cfg.showCreatorHub !== false && cfg.showCreatorHub !== 'false');
+      const promoUriRe =
+        /mall|vip|game_center|:\/\/game\/|free_traffic|smallapp|cheese\/mine|blackboard\/era|reward-activity|b23\.tv\/|miniapp\.bilibili\.com/i;
       const isCreatorSection = s => {
         const title = typeof s.title === 'string' ? s.title : '';
         return title.includes('创作中心') || s.type === 'up_archive';
@@ -194,6 +197,7 @@ function cleanPage(path, doc, cfg) {
       const isPromoItem = item => {
         if (isAd(item)) return true;
         const uri = typeof item.uri === 'string' ? item.uri : '';
+        if (uri.includes('mine_wallet')) return false;
         return promoUriRe.test(uri);
       };
       const filterSectionList = key => {
@@ -215,12 +219,13 @@ function cleanPage(path, doc, cfg) {
           filterSectionList
         );
       }
-      ['vip_section', 'vip_section_v2', 'modular_vip_section', 'live_tip', 'answer'].forEach(k => {
+      ['mall_home', 'bubbles', 'vip_section', 'vip_section_v2', 'modular_vip_section', 'live_tip', 'answer'].forEach(k => {
         if (own(d, k) && d[k] !== undefined && d[k] !== null) {
           delete d[k];
           changed = true;
         }
       });
+      setVal(d, 'use_modular_vip_section', false);
       break;
     }
 

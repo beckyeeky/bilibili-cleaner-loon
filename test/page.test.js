@@ -201,3 +201,115 @@ test('search square, live room shopping, and PGC cleanup', () => {
   assert.equal(B.cleanPage('/pgc/page/channel', pgc, { pgcAd: true }), true);
   assert.deepEqual(pgc.data.modules.map(m => m.type), ['RANK']);
 });
+
+test('Capture 966 regression: gzipped JSON tab/v2 and account/mine run end-to-end on 9.25.0', async () => {
+  const UA_925 = 'bili-universal/92500100 CFNetwork/1.0 Darwin/27.3.0 os/ios model/iPhone 17 Pro Max mobi_app/iphone build/92500100';
+
+  const tabBody = JSON.stringify({
+    code: 0,
+    data: {
+      tab: [
+        { id: 39, name: '直播', uri: 'bilibili://live/home' },
+        { id: 40, name: '推荐', uri: 'bilibili://pegasus/promo', default_selected: 1 },
+        { id: 41, name: '热门', uri: 'bilibili://pegasus/hottopic' },
+        { id: 3502, name: '追番', uri: 'bilibili://pgc/bangumi_v2' },
+        { id: 3503, name: '影视', uri: 'bilibili://pgc/cinema_v2' },
+        { id: 4197, name: '跨年晚会', uri: 'bilibili://browser/?url=https%3A%2F%2Fwww.bilibili.com%2Fblackboard%2Ftab%2FPlw8Lu0WzwYlgotk.html' },
+        { id: 136117, name: '新征程', uri: 'bilibili://following/home_activity_tab/136117' },
+      ],
+      top: [
+        { id: 3500, name: '游戏中心', uri: 'bilibili://game_center/home' },
+        { id: 3510, name: '消息', uri: 'bilibili://link/im_home' },
+      ],
+      bottom: [
+        { id: 177, name: '首页', uri: 'bilibili://main/home/' },
+        { id: 179, name: '关注', uri: 'bilibili://following/home/' },
+        { id: 670, name: '发布', uri: 'bilibili://uper/center_plus?relation_from=center_plus' },
+        { id: 3609, name: '会员购', uri: 'bilibili://mall/abhome' },
+        { id: 181, name: '我的', uri: 'bilibili://user_center/' },
+      ],
+      top_left: {
+        has_recent_tab: 1,
+        bubbles: [{ id: 10000, text: '刚玩过的小游戏在这里' }],
+      },
+    },
+  });
+
+  const tabDone = [];
+  await B.run({
+    $argument: { cleanTopTabs: 'true', cleanBottomBar: 'true' },
+    $request: { url: 'https://app.bilibili.com/x/resource/show/tab/v2', method: 'GET', headers: { 'user-agent': UA_925 } },
+    $response: {
+      status: 200,
+      headers: { 'content-type': 'application/json; charset=utf-8', 'content-encoding': 'gzip' },
+      body: tabBody,
+    },
+    setTimeout: () => 1,
+    clearTimeout: () => {},
+    $done: o => tabDone.push(o),
+  });
+  assert.ok(tabDone[0].body);
+  const tabOut = JSON.parse(tabDone[0].body).data;
+  assert.deepEqual(tabOut.tab.map(x => x.name), ['直播', '推荐', '热门', '追番', '影视']);
+  assert.deepEqual(tabOut.top.map(x => x.name), ['消息']);
+  assert.deepEqual(tabOut.bottom.map(x => x.name), ['首页', '关注', '我的']);
+  assert.deepEqual(tabOut.top_left.bubbles, []);
+
+  const mineBody = JSON.stringify({
+    code: 0,
+    data: {
+      mid: 99342347885627033,
+      vip_type: 2,
+      vip: { type: 2, status: 1 },
+      use_modular_vip_section: true,
+      modular_vip_section: { button: { text: '会员中心' } },
+      mall_home: { uri: 'bilibili://mall/home' },
+      live_tip: { mod: 1 },
+      sections_v2: [
+        {
+          title: '创作中心',
+          type: 1,
+          items: [
+            { title: '创作中心', uri: 'bilibili://uper/homevc' },
+            { title: '有奖活动', uri: 'https://www.bilibili.com/blackboard/era/reward-activity-list-page.html#/' },
+            { title: '开播福利', uri: 'https://b23.tv/P9lRJ1' },
+          ],
+        },
+        {
+          title: '我的服务',
+          type: 4,
+          items: [
+            { title: '看视频免流量', uri: 'bilibili://user_center/free_traffic' },
+            { title: '我的钱包', uri: 'bilibili://bilipay/mine_wallet' },
+            { title: '游戏中心', uri: 'bilibili://game_center/user?sourceFrom=100003' },
+            { title: '会员购订单', uri: 'bilibili://mall/abhome?bizType=mine' },
+          ],
+        },
+      ],
+    },
+  });
+
+  const mineDone = [];
+  await B.run({
+    $argument: { cleanMinePage: true, showCreatorHub: true },
+    $request: { url: 'https://app.bilibili.com/x/v2/account/mine', method: 'GET', headers: { 'user-agent': UA_925 } },
+    $response: {
+      status: 200,
+      headers: { 'content-type': 'application/json; charset=utf-8', 'content-encoding': 'gzip' },
+      body: mineBody,
+    },
+    setTimeout: () => 1,
+    clearTimeout: () => {},
+    $done: o => mineDone.push(o),
+  });
+  assert.ok(mineDone[0].body);
+  const mineOut = JSON.parse(mineDone[0].body).data;
+  assert.equal(mineOut.use_modular_vip_section, false);
+  assert.equal('modular_vip_section' in mineOut, false);
+  assert.equal('mall_home' in mineOut, false);
+  assert.equal('live_tip' in mineOut, false);
+  assert.deepEqual(mineOut.vip, { type: 2, status: 1 });
+  assert.equal(mineOut.vip_type, 2);
+  assert.deepEqual(mineOut.sections_v2[0].items.map(x => x.title), ['创作中心']);
+  assert.deepEqual(mineOut.sections_v2[1].items.map(x => x.title), ['我的钱包']);
+});

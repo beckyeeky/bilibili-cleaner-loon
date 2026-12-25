@@ -252,7 +252,7 @@ function cleanPage(path, doc, cfg) {
     return false;
   }
   const d = doc.data;
-  const on = k => own(cfg, k) && cfg[k] === true;
+  const on = k => own(cfg, k) && (cfg[k] === true || cfg[k] === 'true');
   const isAd = v => isObj(v) && (v.is_ad === true || v.is_ad === 1 || isObj(v.ad_info));
   let changed = false;
 
@@ -413,6 +413,7 @@ function cleanPage(path, doc, cfg) {
           const uri = typeof t.uri === 'string' ? t.uri : '';
           return isAd(t) || uri !== 'bilibili://link/im_home';
         });
+        clearArr(d.top_left, 'bubbles');
       }
       if (cleanBot) {
         const allowedBottom = new Set([
@@ -431,8 +432,10 @@ function cleanPage(path, doc, cfg) {
     case '/x/v2/account/mine':
     case '/x/v2/account/mine/ipad': {
       if (!on('cleanMinePage')) return false;
-      const showCreator = !own(cfg, 'showCreatorHub') || cfg.showCreatorHub === true;
-      const promoUriRe = /mall|vip|game|pay|activity|blackboard\/era/i;
+      const showCreator =
+        !own(cfg, 'showCreatorHub') || (cfg.showCreatorHub !== false && cfg.showCreatorHub !== 'false');
+      const promoUriRe =
+        /mall|vip|game_center|:\/\/game\/|free_traffic|smallapp|cheese\/mine|blackboard\/era|reward-activity|b23\.tv\/|miniapp\.bilibili\.com/i;
       const isCreatorSection = s => {
         const title = typeof s.title === 'string' ? s.title : '';
         return title.includes('创作中心') || s.type === 'up_archive';
@@ -440,6 +443,7 @@ function cleanPage(path, doc, cfg) {
       const isPromoItem = item => {
         if (isAd(item)) return true;
         const uri = typeof item.uri === 'string' ? item.uri : '';
+        if (uri.includes('mine_wallet')) return false;
         return promoUriRe.test(uri);
       };
       const filterSectionList = key => {
@@ -461,12 +465,13 @@ function cleanPage(path, doc, cfg) {
           filterSectionList
         );
       }
-      ['vip_section', 'vip_section_v2', 'modular_vip_section', 'live_tip', 'answer'].forEach(k => {
+      ['mall_home', 'bubbles', 'vip_section', 'vip_section_v2', 'modular_vip_section', 'live_tip', 'answer'].forEach(k => {
         if (own(d, k) && d[k] !== undefined && d[k] !== null) {
           delete d[k];
           changed = true;
         }
       });
+      setVal(d, 'use_modular_vip_section', false);
       break;
     }
 
@@ -560,6 +565,7 @@ const DEFAULT_WORDS_NEUTRAL_PAYLOAD = Uint8Array.from([
 ]);
 
 function cleanProto(path, payload, cfg) {
+  const on = k => cfg && (cfg[k] === true || cfg[k] === 'true');
   function rewrite(buf, plan) {
     const rows = fields(buf);
     if (plan.type !== undefined) {
@@ -644,11 +650,11 @@ function cleanProto(path, payload, cfg) {
 
   switch (path) {
     case '/bilibili.app.show.v1.Popular/Index':
-      return cfg.popularAd === true ? rewrite(payload, { 1: popularAd }) : null;
+      return on('popularAd') ? rewrite(payload, { 1: popularAd }) : null;
 
     case '/bilibili.app.dynamic.v2.Dynamic/DynAll': {
       const plan = {};
-      if (cfg.dynamicAd === true) {
+      if (on('dynamicAd')) {
         plan[1] = { 1: rows => last(rows, 1, 0) === 15n };
       }
       if (cfg.dynamicUpList === 'hide') {
@@ -681,50 +687,50 @@ function cleanProto(path, payload, cfg) {
     }
 
     case '/bilibili.polymer.app.search.v1.Search/SearchAll':
-      return cfg.searchAd === true ? rewrite(payload, { 4: searchAd }) : null;
+      return on('searchAd') ? rewrite(payload, { 4: searchAd }) : null;
 
     case '/bilibili.app.viewunite.v1.View/View':
-      return cfg.relatedAd === true
+      return on('relatedAd')
         ? rewrite(payload, { 7: true, 5: { 1: { type: 1n, 2: { 2: relatedModule } } } })
         : null;
 
     case '/bilibili.app.viewunite.v1.View/RelatesFeed':
-      return cfg.relatedAd === true ? rewrite(payload, relates) : null;
+      return on('relatedAd') ? rewrite(payload, relates) : null;
 
     case '/bilibili.app.viewunite.v1.View/AIRelateAsync':
-      return cfg.relatedAd === true ? rewrite(payload, { 1: true, 2: { 1: relatedModule } }) : null;
+      return on('relatedAd') ? rewrite(payload, { 1: true, 2: { 1: relatedModule } }) : null;
 
     case '/bilibili.app.view.v1.View/View':
-      return cfg.relatedAd === true ? rewrite(payload, { 10: legacyAd, 30: true, 31: true, 41: true }) : null;
+      return on('relatedAd') ? rewrite(payload, { 10: legacyAd, 30: true, 31: true, 41: true }) : null;
 
     case '/bilibili.app.view.v1.View/RelatesFeed':
-      return cfg.relatedAd === true ? rewrite(payload, { 1: legacyAd }) : null;
+      return on('relatedAd') ? rewrite(payload, { 1: legacyAd }) : null;
 
     case '/bilibili.community.service.dm.v1.DM/DmView':
       // Drop activity_meta (18), qoe (25), and command.command_dms (22 -> 1); keep all normal danmaku settings.
-      return cfg.playerPurify === true ? rewrite(payload, { 18: true, 25: true, 22: { 1: true } }) : null;
+      return on('playerPurify') ? rewrite(payload, { 18: true, 25: true, 22: { 1: true } }) : null;
 
     case '/bilibili.app.interface.v1.Teenagers/ModeStatus':
-      return cfg.playerPurify === true ? TEENAGERS_DISABLED_PAYLOAD : null;
+      return on('playerPurify') ? TEENAGERS_DISABLED_PAYLOAD : null;
 
     case '/bilibili.app.viewunite.v1.View/PlayPause':
     case '/bilibili.app.viewunite.v1.View/ViewEndPage':
     case '/bilibili.app.view.v1.View/TFInfo':
-      return cfg.playerPurify === true ? new Uint8Array(0) : null;
+      return on('playerPurify') ? new Uint8Array(0) : null;
 
     case '/bilibili.app.interface.v1.Search/DefaultWords':
-      return cfg.hideSearchTrending === true ? DEFAULT_WORDS_NEUTRAL_PAYLOAD : null;
+      return on('hideSearchTrending') ? DEFAULT_WORDS_NEUTRAL_PAYLOAD : null;
 
     case '/bilibili.main.community.reply.v1.Reply/MainList': {
       const plan = {};
-      if (cfg.commentAd === true) {
+      if (on('commentAd')) {
         plan[11] = true;
         plan[28] = rows => {
           const t = last(rows, 1, 0);
           return t === 3n || t === 5n;
         };
       }
-      if (cfg.purifyTopComment === true) {
+      if (on('purifyTopComment')) {
         plan[14] = isCommercialTopReply;
       }
       return Object.keys(plan).length ? rewrite(payload, plan) : null;
@@ -1442,10 +1448,7 @@ async function run(env) {
     const status = Number(res.status !== undefined ? res.status : res.statusCode);
     if (status !== 200) return done({});
 
-    const enc = header(res.headers, 'content-encoding');
-    if (enc && enc !== 'identity') return done({});
-
-    // JSON page routes
+    // JSON page routes (Loon auto-decompresses string bodies even when content-encoding: gzip remains)
     const jsonMethod = JSON_PATHS[host + path];
     if (jsonMethod) {
       if (req.method !== jsonMethod) return done({});
@@ -1457,7 +1460,9 @@ async function run(env) {
       return done({ body: nextBody });
     }
 
-    // gRPC routes require valid grpc-status
+    // Binary gRPC routes must not be HTTP content-encoded and require valid grpc-status
+    const enc = header(res.headers, 'content-encoding');
+    if (enc && enc !== 'identity') return done({});
     if (!GRPC_HOSTS.has(host) || req.method !== 'POST') return done({});
     if (!grpcStatusOK(res.headers) || !grpcStatusOK(res.h2_trailers)) return done({});
 
